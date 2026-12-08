@@ -388,7 +388,7 @@ impl Encode for Message {
                 encoder.write_buf(&update.encode_v1())
             }
             Message::Custom(tag, data) => {
-                encoder.write_u8(*tag);
+                encoder.write_var(*tag);
                 encoder.write_buf(&data);
             }
         }
@@ -584,6 +584,20 @@ mod test {
         for msg in messages {
             let encoded = msg.encode_v1();
             let decoded = crate::sync::Message::decode_v1(&encoded)
+                .expect(&format!("failed to decode {:?}", msg));
+            assert_eq!(decoded, msg);
+        }
+    }
+
+    #[test]
+    fn custom_message_encoding() {
+        // Like y-protocols, the message tag is a var uint, also for custom tags.
+        let msg = crate::sync::Message::Custom(200, vec![9, 9]);
+        assert_eq!(msg.encode_v1(), [0xc8, 0x01, 0x02, 0x09, 0x09]);
+
+        for tag in [127, 128, 255] {
+            let msg = crate::sync::Message::Custom(tag, vec![1, 2, 3]);
+            let decoded = crate::sync::Message::decode_v1(&msg.encode_v1())
                 .expect(&format!("failed to decode {:?}", msg));
             assert_eq!(decoded, msg);
         }
